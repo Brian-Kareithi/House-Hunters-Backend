@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PropertyType {
+  house
+  apartment
+  condo
+  townhouse
+}
+
+enum PropertyStatus {
+  for_sale
+  for_rent
+  sold
+}
+
+model User {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String
+  email     String     @unique
+  password  String
+  avatar    String?
+  verified  Boolean    @default(false)
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  properties Property[]
+
+  @@map("users")
+}
+
+model Property {
+  id         String         @id @default(uuid()) @db.Uuid
+  title      String
+  description String
+  price      Float
+  location   String
+  address    String
+  bedrooms   Int
+  bathrooms  Float
+  sqft       Int
+  units      Int            @default(1)
+  type       PropertyType
+  status     PropertyStatus @default(for_sale)
+  images     String[]
+  amenities  String[]
+  postedById String         @map("posted_by_id") @db.Uuid
+  postedBy   User           @relation(fields: [postedById], references: [id])
+  postedDate DateTime       @map("posted_date")
+  featured   Boolean        @default(false)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  @@map("properties")
+}
