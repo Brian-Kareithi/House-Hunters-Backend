@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { signToken } from '../lib/jwt';
+import { authenticate } from '../middleware/auth';
 
 const router = Router();
 
@@ -10,6 +11,8 @@ const registerSchema = z.object({
   name: z.string().min(1).max(100),
   email: z.string().email(),
   password: z.string().min(6).max(100),
+  role: z.enum(['user', 'uploader']).default('user'),
+  phone: z.string().optional(),
 });
 
 const loginSchema = z.object({
@@ -32,17 +35,19 @@ router.post('/register', async (req: Request, res: Response) => {
         name: body.name,
         email: body.email,
         password: hashed,
+        role: body.role,
+        phone: body.phone,
         avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(body.name)}`,
       },
     });
 
-    const token = signToken({ userId: user.id, email: user.email });
+    const token = signToken({ userId: user.id, email: user.email, role: user.role });
 
     return res.status(201).json({
       success: true,
       data: {
         token,
-        user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, verified: user.verified },
+        user: { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone, avatar: user.avatar, verified: user.verified },
       },
     });
   } catch (err) {
@@ -68,13 +73,13 @@ router.post('/login', async (req: Request, res: Response) => {
       return res.status(401).json({ success: false, error: 'Invalid email or password' });
     }
 
-    const token = signToken({ userId: user.id, email: user.email });
+    const token = signToken({ userId: user.id, email: user.email, role: user.role });
 
     return res.json({
       success: true,
       data: {
         token,
-        user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, verified: user.verified },
+        user: { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone, avatar: user.avatar, verified: user.verified },
       },
     });
   } catch (err) {
@@ -83,6 +88,22 @@ router.post('/login', async (req: Request, res: Response) => {
     }
     console.error(err);
     return res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+});
+
+router.get('/me', authenticate, async (req: Request, res: Response) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.userId },
+      select: { id: true, name: true, email: true, role: true, phone: true, avatar: true, verified: true, createdAt: true },
+    });
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+    return res.json({ success: true, data: user });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch user' });
   }
 });
 

@@ -7,17 +7,32 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  user
+  uploader
+  admin
+}
+
 enum PropertyType {
-  house
+  single_room
+  studio
+  one_bedroom
+  two_bedroom
+  three_bedroom
+  four_bedroom
+  mansion
+  servants_quarter
   apartment
-  condo
   townhouse
+  condo
+  commercial
 }
 
 enum PropertyStatus {
   for_sale
   for_rent
   sold
+  pending
 }
 
 model User {
@@ -25,36 +40,54 @@ model User {
   name      String
   email     String     @unique
   password  String
+  role      UserRole   @default(user)
+  phone     String?
   avatar    String?
   verified  Boolean    @default(false)
   createdAt DateTime   @default(now()) @map("created_at")
   updatedAt DateTime   @updatedAt @map("updated_at")
   properties Property[]
+  payments   Payment[]
 
   @@map("users")
 }
 
 model Property {
-  id         String         @id @default(uuid()) @db.Uuid
-  title      String
-  description String
-  price      Float
-  location   String
-  address    String
-  bedrooms   Int
-  bathrooms  Float
-  sqft       Int
-  units      Int            @default(1)
-  type       PropertyType
-  status     PropertyStatus @default(for_sale)
-  images     String[]
-  amenities  String[]
-  postedById String         @map("posted_by_id") @db.Uuid
-  postedBy   User           @relation(fields: [postedById], references: [id])
-  postedDate DateTime       @map("posted_date")
-  featured   Boolean        @default(false)
-  createdAt  DateTime       @default(now()) @map("created_at")
-  updatedAt  DateTime       @updatedAt @map("updated_at")
+  id              String         @id @default(uuid()) @db.Uuid
+  title           String
+  description     String
+  price           Float
+  location        String
+  address         String
+  caretakerName   String?        @map("caretaker_name")
+  caretakerPhone  String?        @map("caretaker_phone")
+  bedrooms        Int
+  bathrooms       Float
+  sqft            Int
+  units           Int            @default(1)
+  type            PropertyType
+  status          PropertyStatus @default(for_rent)
+  images          String[]
+  amenities       String[]
+  postedById      String         @map("posted_by_id") @db.Uuid
+  postedBy        User           @relation(fields: [postedById], references: [id])
+  postedDate      DateTime       @map("posted_date")
+  featured        Boolean        @default(false)
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
 
   @@map("properties")
+}
+
+model Payment {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  amount    Float
+  currency  String   @default("KES")
+  status    String   @default("completed")
+  reference String?  @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("payments")
 }
